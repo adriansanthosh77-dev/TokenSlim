@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Token Reduction Layer — Savings Calculator</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:       #0f1117;
+    --surface:  #1a1d27;
+    --surface2: #22263a;
+    --border:   #2e3248;
+    --accent:   #6c63ff;
+    --accent2:  #00d4aa;
+    --danger:   #ff6b6b;
+    --text:     #e8eaf0;
+    --muted:    #7b82a0;
+    --success:  #00d4aa;
+    --warning:  #ffb347;
+    --radius:   12px;
+    --font:     'Inter', system-ui, sans-serif;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    min-height: 100vh;
+    padding: 2rem 1rem;
+  }
+
+  .wrapper {
+    max-width: 860px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  /* Header */
+  .header {
+    text-align: center;
+    padding: 32px 24px;
+    background: linear-gradient(135deg, #1a1d27 0%, #22263a 100%);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    position: relative;
+    overflow: hidden;
+  }
+  .header::before {
+    content: '';
+    position: absolute;
+    top: -60px; left: -60px;
+    width: 200px; height: 200px;
+    background: radial-gradient(circle, rgba(108,99,255,0.15) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .header::after {
+    content: '';
+    position: absolute;
+    bottom: -60px; right: -60px;
+    width: 200px; height: 200px;
+    background: radial-gradient(circle, rgba(0,212,170,0.1) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .badge {
+    display: inline-block;
+    background: rgba(108,99,255,0.2);
+    color: var(--accent);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    padding: 4px 12px;
+    border-radius: 20px;
+    border: 1px solid rgba(108,99,255,0.3);
+    margin-bottom: 14px;
+  }
+  .header h1 { font-size: 28px; font-weight: 700; margin-bottom: 8px; letter-spacing: -.02em; }
+  .header p  { color: var(--muted); font-size: 15px; line-height: 1.6; }
+
+  /* Cards */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+  }
+  .card-title {
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    color: var(--muted);
+    margin-bottom: 16px;
+  }
+
+  /* Grid */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .grid-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+  @media(max-width: 600px) {
+    .grid-2 { grid-template-columns: 1fr; }
+    .grid-3 { grid-template-columns: 1fr 1fr; }
+    .grid-5 { grid-template-columns: repeat(3, 1fr); }
+  }
+
+  /* Inputs */
+  label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; font-weight: 500; }
+  input[type=number], select {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-size: 15px;
+    padding: 10px 12px;
+    outline: none;
+    transition: border .15s;
+    appearance: none;
+  }
+  input[type=number]:focus, select:focus { border-color: var(--accent); }
+  input[type=range] {
+    width: 100%;
+    accent-color: var(--accent);
+    margin-top: 4px;
+    cursor: pointer;
+  }
+  .range-row { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  /* Technique toggles */
+  .toggles { display: flex; flex-direction: column; gap: 8px; }
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    cursor: pointer;
+    transition: border .15s;
+    user-select: none;
+  }
+  .toggle-row:hover { border-color: var(--accent); }
+  .toggle-row.active { border-color: var(--accent); background: rgba(108,99,255,0.08); }
+  .toggle-info { display: flex; flex-direction: column; gap: 2px; }
+  .toggle-name { font-size: 13px; font-weight: 500; }
+  .toggle-desc { font-size: 11px; color: var(--muted); }
+  .toggle-saving { font-size: 12px; color: var(--success); font-weight: 600; white-space: nowrap; margin-left: 12px; }
+  .pill {
+    width: 36px; height: 20px;
+    background: var(--border);
+    border-radius: 10px;
+    position: relative;
+    transition: background .15s;
+    flex-shrink: 0;
+    margin-left: 12px;
+  }
+  .pill::after {
+    content: '';
+    position: absolute;
+    width: 14px; height: 14px;
+    background: #fff;
+    border-radius: 50%;
+    top: 3px; left: 3px;
+    transition: transform .15s;
+  }
+  .toggle-row.active .pill { background: var(--accent); }
+  .toggle-row.active .pill::after { transform: translateX(16px); }
+
+  /* Results */
+  .result-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  @media(max-width: 600px) { .result-grid { grid-template-columns: repeat(2, 1fr); } }
+  .result-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    text-align: center;
+  }
+  .result-card.highlight { border-color: var(--accent); background: rgba(108,99,255,0.08); }
+  .result-card.success  { border-color: var(--success); background: rgba(0,212,170,0.08); }
+  .result-val  { font-size: 26px; font-weight: 700; margin-bottom: 4px; }
+  .result-lbl  { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+  .result-val.green  { color: var(--success); }
+  .result-val.purple { color: var(--accent); }
+  .result-val.orange { color: var(--warning); }
+
+  /* Breakdown bar */
+  .bar-wrap { margin-top: 16px; }
+  .bar-label { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  .bar-track { height: 10px; background: var(--surface2); border-radius: 5px; overflow: hidden; position: relative; }
+  .bar-fill { height: 100%; border-radius: 5px; transition: width .4s cubic-bezier(.4,0,.2,1); }
+  .bar-fill.purple { background: linear-gradient(90deg, var(--accent), #9c93ff); }
+  .bar-fill.green  { background: linear-gradient(90deg, var(--success), #44e8c8); }
+  .bar-fill.orange { background: linear-gradient(90deg, var(--warning), #ffd080); }
+
+  /* Staircase chart */
+  .chart-wrap { margin-top: 8px; }
+  .chart-title { font-size: 12px; color: var(--muted); margin-bottom: 12px; }
+  canvas { width: 100%; max-height: 200px; border-radius: 8px; }
+
+  /* Per-technique breakdown */
+  .breakdown-list { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+  .breakdown-item { display: flex; align-items: center; gap: 10px; }
+  .breakdown-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .breakdown-bar-wrap { flex: 1; height: 6px; background: var(--surface2); border-radius: 3px; overflow: hidden; }
+  .breakdown-bar { height: 100%; border-radius: 3px; transition: width .4s; }
+  .breakdown-name { font-size: 12px; color: var(--muted); width: 140px; flex-shrink: 0; }
+  .breakdown-pct  { font-size: 12px; font-weight: 600; width: 40px; text-align: right; flex-shrink: 0; }
+
+  /* Live input test */
+  .live-input {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-size: 14px;
+    padding: 12px 14px;
+    outline: none;
+    resize: vertical;
+    min-height: 80px;
+    font-family: var(--font);
+    transition: border .15s;
+    line-height: 1.6;
+  }
+  .live-input:focus { border-color: var(--accent); }
+  .live-stats { display: flex; gap: 12px; margin-top: 10px; flex-wrap: wrap; }
+  .live-stat {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-size: 12px;
+    flex: 1;
+    min-width: 120px;
+    text-align: center;
+  }
+  .live-stat-val { font-size: 18px; font-weight: 700; margin-bottom: 2px; }
+  .live-output {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 14px;
+    font-size: 13px;
+    color: var(--success);
+    font-family: monospace;
+    margin-top: 10px;
+    min-height: 40px;
+    word-break: break-all;
+    line-height: 1.6;
+  }
+
+  /* Divider */
+  .divider { border: none; border-top: 1px solid var(--border); }
+
+  /* Footer */
+  .footer { text-align: center; color: var(--muted); font-size: 12px; padding: 8px; }
+  .footer a { color: var(--accent); text-decoration: none; }
+</style>
+</head>
+<body>
+<div class="wrapper">
+
+  <div class="header">
+    <div class="badge">Token Reduction Layer</div>
+    <h1>💰 Savings Calculator</h1>
+    <p>Estimate how much you'll save on AI API costs by adding the token reduction layer to your app.</p>
+  </div>
+
+  <!-- Usage inputs -->
+  <div class="card">
+    <div class="card-title">Your usage</div>
+    <div class="grid-2">
+      <div>
+        <label>Messages per day</label>
+        <input type="number" id="msgs-per-day" value="1000" min="1" />
+      </div>
+      <div>
+        <label>Avg message length (words)</label>
+        <input type="number" id="avg-words" value="40" min="1" />
+      </div>
+      <div>
+        <label>Avg conversation turns</label>
+        <input type="number" id="avg-turns" value="12" min="1" />
+      </div>
+      <div>
+        <label>AI model</label>
+        <select id="model-select">
+          <option value="3">Claude Sonnet ($3 / 1M input tokens)</option>
+          <option value="15">Claude Opus ($15 / 1M input tokens)</option>
+          <option value="0.25">Claude Haiku ($0.25 / 1M input tokens)</option>
+          <option value="2.5">GPT-4o ($2.50 / 1M input tokens)</option>
+          <option value="0.15">GPT-4o mini ($0.15 / 1M input tokens)</option>
+          <option value="custom">Custom price...</option>
+        </select>
+      </div>
+      <div id="custom-price-wrap" style="display:none">
+        <label>Custom price ($ per 1M tokens)</label>
+        <input type="number" id="custom-price" value="3" min="0.01" step="0.01" />
+      </div>
+    </div>
+  </div>
+
+  <!-- Technique toggles -->
+  <div class="card">
+    <div class="card-title">Techniques — toggle to compare</div>
+    <div class="toggles" id="toggles"></div>
+  </div>
+
+  <!-- Results -->
+  <div class="card">
+    <div class="card-title">Estimated savings</div>
+    <div class="result-grid">
+      <div class="result-card">
+        <div class="result-val" id="r-orig">—</div>
+        <div class="result-lbl">Tokens / day (before)</div>
+      </div>
+      <div class="result-card highlight">
+        <div class="result-val purple" id="r-reduced">—</div>
+        <div class="result-lbl">Tokens / day (after)</div>
+      </div>
+      <div class="result-card success">
+        <div class="result-val green" id="r-pct">—</div>
+        <div class="result-lbl">Token reduction</div>
+      </div>
+      <div class="result-card success">
+        <div class="result-val green" id="r-save-day">—</div>
+        <div class="result-lbl">Saved / day ($)</div>
+      </div>
+    </div>
+
+    <div class="grid-3" style="margin-top:16px">
+      <div class="result-card">
+        <div class="result-val orange" id="r-save-month">—</div>
+        <div class="result-lbl">Saved / month</div>
+      </div>
+      <div class="result-card">
+        <div class="result-val orange" id="r-save-year">—</div>
+        <div class="result-lbl">Saved / year</div>
+      </div>
+      <div class="result-card">
+        <div class="result-val" id="r-cache-hits">—</div>
+        <div class="result-lbl">Est. cache hits / day</div>
+      </div>
+    </div>
+
+    <!-- Per-technique breakdown -->
+    <div style="margin-top:20px">
+      <div class="card-title" style="margin-bottom:10px">Savings by technique</div>
+      <div class="breakdown-list" id="breakdown-list"></div>
+    </div>
+
+    <!-- Token history bar chart -->
+    <div class="chart-wrap">
+      <div class="chart-title">Token usage over 20 turns — with vs without the layer</div>
+      <canvas id="chart" height="180"></canvas>
+    </div>
+  </div>
+
+  <!-- Live message tester -->
+  <div class="card">
+    <div class="card-title">Live message compressor — paste any message</div>
+    <textarea class="live-input" id="live-input" placeholder="Paste a real message here — e.g. 'Could you please kindly explain to me how machine learning works?'"></textarea>
+    <div class="live-stats">
+      <div class="live-stat">
+        <div class="live-stat-val" id="li-before">0</div>
+        <div style="font-size:11px;color:var(--muted)">Original tokens</div>
+      </div>
+      <div class="live-stat">
+        <div class="live-stat-val" style="color:var(--success)" id="li-after">0</div>
+        <div style="font-size:11px;color:var(--muted)">Compressed tokens</div>
+      </div>
+      <div class="live-stat">
+        <div class="live-stat-val" style="color:var(--accent)" id="li-pct">0%</div>
+        <div style="font-size:11px;color:var(--muted)">Reduction</div>
+      </div>
+      <div class="live-stat">
+        <div class="live-stat-val" style="color:var(--warning)" id="li-abbr">0</div>
+        <div style="font-size:11px;color:var(--muted)">Abbrevs applied</div>
+      </div>
+    </div>
+    <div class="live-output" id="live-output">Compressed output will appear here...</div>
+  </div>
+
+  <div class="footer">
+    Token Reduction Layer &nbsp;·&nbsp; MIT License &nbsp;·&nbsp;
+    <a href="https://github.com" target="_blank">GitHub</a>
+    &nbsp;·&nbsp; Token counts are estimates (~words × 1.35)
+  </div>
+
+</div>
+
+<script>
+// ─── Compression logic (mirrors src/) ──────────────────────────────────────
+const FILLERS=[/\b(?:please\s+)?(?:kindly\s+)?could\s+you\s+(?:please\s+)?/gi,/\bi\s+was\s+wondering\s+if\s+(?:you\s+could\s+)?/gi,/\bi\s+would\s+(?:really\s+)?like\s+(?:to\s+(?:ask|know)\s+)?/gi,/\bwould\s+you\s+mind\s+/gi,/\bjust\s+(?:wanted|checking|asking|wondering)\s+/gi,/\bthanks?\s*(?:in\s+advance|a\s+lot|so\s+much)?\s*/gi,/\bhope\s+you(?:'re|re)\s+doing\s+well\.?\s*/gi,/\bi\s+(?:just|really|honestly|basically|literally)\s+/gi,/\bactually\b\s*/gi,/\bvery\s+very\b/gi,/\b(?:um+|uh+|er+)\b\s*/gi,/\bso\s+basically\b\s*/gi,/\byou\s+know\b\s*/gi,/\bkind\s+of\b\s*/gi,/\bsort\s+of\b\s*/gi];
+const CONTRS=[[/\bwhat's\b/gi,'what is'],[/\bit's\b/gi,'it is'],[/\bi'm\b/gi,'I am'],[/\bcan't\b/gi,'cannot'],[/\bdon't\b/gi,'do not'],[/\bisn't\b/gi,'is not'],[/\bwon't\b/gi,'will not'],[/\bdidn't\b/gi,'did not'],[/\bwouldn't\b/gi,'would not'],[/\bthey're\b/gi,'they are'],[/\byou're\b/gi,'you are'],[/\bwe're\b/gi,'we are'],[/\bthat's\b/gi,'that is'],[/\bthere's\b/gi,'there is']];
+const ABBREVS={'machine learning':'ML','artificial intelligence':'AI','natural language processing':'NLP','application programming interface':'API','user interface':'UI','user experience':'UX','database':'DB','javascript':'JS','typescript':'TS','large language model':'LLM','neural network':'NN','deep learning':'DL','as soon as possible':'ASAP','application':'app','repository':'repo','development':'dev','production':'prod','configuration':'config','documentation':'docs'};
+
+function tok(t){return Math.max(1,Math.ceil((t||'').trim().split(/\s+/).length*1.35))}
+function stripFillers(t){let o=t;for(const p of FILLERS)o=o.replace(p,' ');return o.replace(/\s{2,}/g,' ').trim()}
+function normalize(t){let o=t;for(const[p,r]of CONTRS)o=o.replace(p,r);return o.replace(/!+/g,'.').replace(/\?+/g,'?').replace(/\.{2,}/g,'.').replace(/\s{2,}/g,' ').trim()}
+function applyAbbrevs(t){let o=t;let n=0;for(const[f,a]of Object.entries(ABBREVS)){const re=new RegExp('\\b'+f+'\\b','gi');if(re.test(o)){n++;o=o.replace(re,a);}}return{text:o,count:n}}
+
+function compressFull(raw){
+  const s1=stripFillers(raw);
+  const s2=normalize(s1);
+  const{text:s3,count:abbrCount}=applyAbbrevs(s2);
+  return{
+    compressed:s3,
+    payload:JSON.stringify({intent:'question',msg:s3}),
+    t0:tok(raw),t1:tok(s1),t2:tok(s2),t3:tok(s3),
+    abbrCount
+  };
+}
+
+// ─── Technique definitions ─────────────────────────────────────────────────
+const TECHNIQUES=[
+  {id:'filler',  name:'Filler removal',          desc:'Strips "could you please / I was wondering if"', color:'#6c63ff', baseSavingPct:12, active:true},
+  {id:'normalize',name:'Normalization',           desc:'Expands contractions, cleans punctuation',        color:'#9c93ff', baseSavingPct:5,  active:true},
+  {id:'abbrev',  name:'Abbreviations',            desc:'"machine learning" → ML, etc.',                  color:'#00d4aa', baseSavingPct:8,  active:true},
+  {id:'cache',   name:'Semantic cache',           desc:'Similar questions return cached reply (0 tokens)',color:'#ffb347', baseSavingPct:22, active:true},
+  {id:'summary', name:'Continuous Flow memory',   desc:'History replaced by Anchor + Fact Sheet',        color:'#ff6b6b', baseSavingPct:28, active:true},
+];
+
+// ─── State ─────────────────────────────────────────────────────────────────
+function getPricePerMillion(){
+  const sel=document.getElementById('model-select');
+  if(sel.value==='custom') return parseFloat(document.getElementById('custom-price').value)||3;
+  return parseFloat(sel.value)||3;
+}
+function getMsgsPerDay(){ return parseInt(document.getElementById('msgs-per-day').value)||1000 }
+function getAvgWords(){ return parseInt(document.getElementById('avg-words').value)||40 }
+function getAvgTurns(){ return parseInt(document.getElementById('avg-turns').value)||12 }
+
+function getActiveTechniques(){ return TECHNIQUES.filter(t=>t.active) }
+
+function calcCombinedReduction(){
+  let remaining=1;
+  for(const t of getActiveTechniques()) remaining*=(1-t.baseSavingPct/100);
+  return Math.round((1-remaining)*100);
+}
+
+// ─── Render toggles ────────────────────────────────────────────────────────
+function renderToggles(){
+  const wrap=document.getElementById('toggles');
+  wrap.innerHTML='';
+  TECHNIQUES.forEach(t=>{
+    const row=document.createElement('div');
+    row.className='toggle-row'+(t.active?' active':'');
+    row.innerHTML=`
+      <div class="toggle-info">
+        <div class="toggle-name" style="color:${t.active?t.color:'var(--text)'}">${t.name}</div>
+        <div class="toggle-desc">${t.desc}</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <span class="toggle-saving" style="color:${t.active?t.color:'var(--muted)'}">${t.active?'-'+t.baseSavingPct+'%':'off'}</span>
+        <div class="pill"></div>
+      </div>`;
+    row.addEventListener('click',()=>{
+      t.active=!t.active;
+      renderToggles();
+      recalc();
+    });
+    wrap.appendChild(row);
+  });
+}
+
+// ─── Main recalc ───────────────────────────────────────────────────────────
+function fmt(n){ return n>=1000000?(n/1000000).toFixed(1)+'M':n>=1000?(n/1000).toFixed(1)+'K':Math.round(n).toString() }
+function fmtUSD(n){ if(n>=1000)return '$'+(n/1000).toFixed(1)+'K'; if(n>=100)return '$'+Math.round(n); return '$'+n.toFixed(2); }
+
+function recalc(){
+  const msgsDay=getMsgsPerDay();
+  const avgWords=getAvgWords();
+  const avgTurns=getAvgTurns();
+  const pricePerM=getPricePerMillion();
+
+  const tokPerMsg=Math.ceil(avgWords*1.35);
+  const historyMultiplier=avgTurns; // each msg resent every turn
+  const origToksDay=tokPerMsg*msgsDay*historyMultiplier;
+
+  const totalPct=calcCombinedReduction();
+  const reducedToksDay=Math.round(origToksDay*(1-totalPct/100));
+  const savedToksDay=origToksDay-reducedToksDay;
+
+  const costDay=origToksDay/1e6*pricePerM;
+  const saveDayUSD=savedToksDay/1e6*pricePerM;
+
+  // cache hits estimate
+  const cacheT=TECHNIQUES.find(t=>t.id==='cache');
+  const cacheHitsDay=cacheT&&cacheT.active?Math.round(msgsDay*0.22):0;
+
+  document.getElementById('r-orig').textContent=fmt(origToksDay);
+  document.getElementById('r-reduced').textContent=fmt(reducedToksDay);
+  document.getElementById('r-pct').textContent=totalPct+'%';
+  document.getElementById('r-save-day').textContent=fmtUSD(saveDayUSD);
+  document.getElementById('r-save-month').textContent=fmtUSD(saveDayUSD*30);
+  document.getElementById('r-save-year').textContent=fmtUSD(saveDayUSD*365);
+  document.getElementById('r-cache-hits').textContent=fmt(cacheHitsDay);
+
+  // Breakdown bars
+  const blist=document.getElementById('breakdown-list');
+  blist.innerHTML='';
+  let cumulative=0;
+  TECHNIQUES.forEach(t=>{
+    const contrib=t.active?t.baseSavingPct:0;
+    const el=document.createElement('div');
+    el.className='breakdown-item';
+    el.innerHTML=`
+      <div class="breakdown-name" style="color:${t.active?t.color:'var(--muted)'}">${t.name}</div>
+      <div class="breakdown-bar-wrap">
+        <div class="breakdown-bar" style="width:${contrib*2}%;background:${t.active?t.color:'var(--border)'}"></div>
+      </div>
+      <div class="breakdown-pct" style="color:${t.active?t.color:'var(--muted)'}">${t.active?'-'+contrib+'%':'off'}</div>`;
+    blist.appendChild(el);
+    if(t.active) cumulative+=contrib;
+  });
+
+  drawChart(avgTurns, tokPerMsg, totalPct);
+}
+
+// ─── Staircase chart ───────────────────────────────────────────────────────
+function drawChart(turns, tokPerMsg, reductionPct){
+  const canvas=document.getElementById('chart');
+  const ctx=canvas.getContext('2d');
+  canvas.width=canvas.offsetWidth*window.devicePixelRatio||800;
+  canvas.height=180*window.devicePixelRatio||180;
+  ctx.scale(window.devicePixelRatio,window.devicePixelRatio||1);
+  const W=canvas.offsetWidth||800, H=180;
+  ctx.clearRect(0,0,W,H);
+
+  const pad={t:10,r:20,b:30,l:60};
+  const cW=W-pad.l-pad.r, cH=H-pad.t-pad.b;
+
+  const maxTurns=Math.min(turns,20);
+  const withoutData=[], withData=[];
+  const summaryEvery=10;
+
+  let withoutCum=0, withCum=0;
+  for(let i=1;i<=maxTurns;i++){
+    withoutCum+=tokPerMsg*i;
+    // summarizer kicks in every summaryEvery turns — history plateaus
+    const summaryApplied=TECHNIQUES.find(t=>t.id==='summary')?.active;
+    const historyMult = summaryApplied && i>summaryEvery ? summaryEvery*0.3 : i;
+    withCum+=tokPerMsg*historyMult*(1-reductionPct/100);
+    withoutData.push(withoutCum);
+    withData.push(withCum);
+  }
+
+  const maxVal=Math.max(...withoutData);
+
+  function toX(i){ return pad.l+((i)/(maxTurns-1||1))*cW }
+  function toY(v){ return pad.t+cH-(v/maxVal)*cH }
+
+  // Grid lines
+  ctx.strokeStyle='rgba(46,50,72,0.8)';
+  ctx.lineWidth=1;
+  for(let g=0;g<=4;g++){
+    const y=pad.t+(g/4)*cH;
+    ctx.beginPath();ctx.moveTo(pad.l,y);ctx.lineTo(pad.l+cW,y);ctx.stroke();
+    ctx.fillStyle='rgba(123,130,160,0.7)';
+    ctx.font='10px Inter,system-ui,sans-serif';
+    ctx.textAlign='right';
+    ctx.fillText(fmt(maxVal*(1-g/4)),pad.l-6,y+4);
+  }
+
+  // X axis labels
+  ctx.fillStyle='rgba(123,130,160,0.7)';
+  ctx.font='10px Inter,system-ui,sans-serif';
+  ctx.textAlign='center';
+  [1,5,10,15,20].filter(n=>n<=maxTurns).forEach(n=>{
+    ctx.fillText('T'+n, toX(n-1), H-pad.b+14);
+  });
+
+  function drawLine(data, color, dashed=false){
+    ctx.beginPath();
+    ctx.strokeStyle=color;
+    ctx.lineWidth=2.5;
+    if(dashed){ctx.setLineDash([6,4]);}else{ctx.setLineDash([]);}
+    data.forEach((v,i)=>{ i===0?ctx.moveTo(toX(i),toY(v)):ctx.lineTo(toX(i),toY(v)); });
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  function fillArea(data, color){
+    ctx.beginPath();
+    ctx.moveTo(toX(0),toY(0));
+    data.forEach((v,i)=>ctx.lineTo(toX(i),toY(v)));
+    ctx.lineTo(toX(data.length-1),toY(0));
+    ctx.closePath();
+    ctx.fillStyle=color;
+    ctx.fill();
+  }
+
+  fillArea(withoutData,'rgba(255,107,107,0.08)');
+  fillArea(withData,'rgba(108,99,255,0.12)');
+  drawLine(withoutData,'rgba(255,107,107,0.8)',true);
+  drawLine(withData,'rgba(108,99,255,0.9)');
+
+  // Legend
+  ctx.font='11px Inter,system-ui,sans-serif';
+  ctx.setLineDash([6,4]);
+  ctx.strokeStyle='rgba(255,107,107,0.8)';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(pad.l,H-6);ctx.lineTo(pad.l+20,H-6);ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle='rgba(123,130,160,0.9)';ctx.textAlign='left';
+  ctx.fillText('Without layer',pad.l+24,H-3);
+
+  ctx.strokeStyle='rgba(108,99,255,0.9)';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(pad.l+130,H-6);ctx.lineTo(pad.l+150,H-6);ctx.stroke();
+  ctx.fillText('With layer',pad.l+154,H-3);
+}
+
+// ─── Live compressor ───────────────────────────────────────────────────────
+document.getElementById('live-input').addEventListener('input', function(){
+  const raw=this.value;
+  if(!raw.trim()){
+    document.getElementById('li-before').textContent='0';
+    document.getElementById('li-after').textContent='0';
+    document.getElementById('li-pct').textContent='0%';
+    document.getElementById('li-abbr').textContent='0';
+    document.getElementById('live-output').textContent='Compressed output will appear here...';
+    return;
+  }
+  const{compressed,payload,t0,t3,abbrCount}=compressFull(raw);
+  const pct=Math.round((1-t3/t0)*100);
+  document.getElementById('li-before').textContent=t0;
+  document.getElementById('li-after').textContent=t3;
+  document.getElementById('li-pct').textContent=(pct>0?'-':'')+pct+'%';
+  document.getElementById('li-abbr').textContent=abbrCount;
+  document.getElementById('live-output').textContent=payload;
+});
+
+// ─── Wire inputs ───────────────────────────────────────────────────────────
+['msgs-per-day','avg-words','avg-turns','custom-price'].forEach(id=>{
+  document.getElementById(id)?.addEventListener('input',recalc);
+});
+document.getElementById('model-select').addEventListener('change',function(){
+  document.getElementById('custom-price-wrap').style.display=this.value==='custom'?'block':'none';
+  recalc();
+});
+
+window.addEventListener('resize',()=>recalc());
+
+// ─── Init ──────────────────────────────────────────────────────────────────
+renderToggles();
+recalc();
+</script>
+</body>
+</html>
