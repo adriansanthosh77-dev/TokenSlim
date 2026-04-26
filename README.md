@@ -1,203 +1,267 @@
 # Token Reduction Layer
 
-Drop-in Node.js middleware that sits between your app and any AI API, compressing prompts and managing conversation memory to cut token usage by **20–40%** — without losing brand names, product details, colours, or key decisions.
+Provider-agnostic Node.js middleware for reducing LLM spend in long-running chat and copilot workflows.
 
----
+This repo is most useful when your product has one or more of these traits:
 
-## How it works — the 3 systems
+- long sessions
+- repeated or similar user asks
+- large system prompts
+- persistent brand, product, or workflow context
 
-### 1. Compressor (LOW RISK config)
-Strips noise from every user message before it's sent. Three safe layers only:
+It is less useful for one-off stateless prompts. The win comes from session efficiency, not magic prompt compression.
 
-| Layer | What it does | Example |
-|---|---|---|
-| Filler removal | Strips "Could you please / I was wondering if" | `"Could you please write a tagline"` → `"write a tagline"` |
-| Normalization | Expands contractions, cleans punctuation | `"what's the colour?"` → `"what is the colour?"` |
-| Abbreviations | Substitutes known phrases with short codes | `"machine learning"` → `"ML"` |
+## What it does
 
-> **Stop-word deletion and semantic sentence dropping are intentionally disabled.** These would risk stripping brand names, taglines, or colour codes that look "unimportant" to an algorithm but are critical to your project.
+Token Reduction Layer combines four practical levers:
 
----
+1. Lean message cleanup
+2. Intent-aware semantic cache
+3. Compact memory for long threads
+4. Provider-agnostic request packaging
 
-### 2. Semantic Cache
-Every AI reply is stored. Before making a new API call, the cache checks if the incoming question is similar to a previous one (Jaccard similarity + substring bonus). If similarity ≥ 0.40, the cached reply is returned instantly — **zero tokens sent**.
+It works with any model you can call from JavaScript through `modelCaller(request)`: OpenAI, Anthropic, Gemini, Groq, Ollama, Together, local models, or your own gateway.
 
+## Realistic savings
+
+These are the honest ranges for the current approach:
+
+| Workload | Typical savings |
+|---|---:|
+| Short one-off prompts | 5-15% |
+| Medium chat sessions | 15-35% |
+| Long sessions with memory pressure | 20-45% |
+| Repetitive support/internal workflows | 30-60%+ |
+
+The biggest levers are usually:
+
+- shorter fixed prompt overhead
+- cache hit rate
+- memory compaction after history gets large
+
+The smallest lever is usually word reordering inside a single short prompt.
+
+## Exact benchmark example
+
+Run:
+
+```bash
+npm run bench
 ```
-"write an Instagram caption for Gadiva"  →  stored
-"Instagram post for Gadiva Hair Oil"     →  cache HIT (similarity: 0.71) ⚡
+
+Current sample output using the `gpt-4o` tokenizer:
+
+| Scenario | Before | After | Saved |
+|---|---:|---:|---:|
+| User prompt only | 44 | 39 | 11.4% |
+| Old JSON wrapper vs raw payload | 47 | 39 | 17.0% |
+| Old system prompt vs new system prompt | 191 | 25 | 86.9% |
+| 4-message request total | 313 | 139 | 55.6% |
+| Long-thread memory compaction | 265 | 235 | 11.3% |
+
+Important: summarizing a very short thread can cost more than it saves. This is why memory compaction should only kick in after history is genuinely large enough.
+
+## How it works
+
+### 1. Lean message cleanup
+
+The compressor removes filler and shortens known long phrases without stripping critical literals.
+
+```txt
+Could you please kindly explain how machine learning and deep learning work?
+explain how ML and DL work?
 ```
 
----
+By default the layer now sends a raw compressed message, because raw is cheaper than wrapping every turn in JSON or intent tags.
 
-### 3. Continuous Flow Summarizer
-Keeps conversation history lean without losing context. Triggers every 10 turns:
+Optional payload modes:
 
+- `raw`
+- `tagged`
+- `json`
+
+### 2. Intent-aware semantic cache
+
+The cache is safer than a plain text-similarity lookup. It can reject hits when:
+
+- intent changes
+- important literals conflict
+- quoted strings conflict
+- numbers conflict
+- keyword overlap is too weak
+
+That makes it more believable for production use in workflows where colors, prices, names, and constraints matter.
+
+### 3. Compact thread memory
+
+Long chats get reshaped into:
+
+```txt
+[anchor]
+original brief
+
+[facts]
+brand=Gadiva Hair Oil
+primary_color=#C9A84C
+secondary_color=#1A1A1A
+tagline=Rooted in Nature, Defined by You.
+
+[recent]
+last N raw turns
 ```
-BEFORE (unbounded history):
-  turn 1, turn 2, turn 3 ... turn 20  →  growing token cost
 
-AFTER (Continuous Flow):
-  [ANCHOR]       ← turn 1 (original project brief), NEVER removed
-  [FACT SHEET]   ← AI-extracted bullet list of brand names, colours, decisions
-  [working mem]  ← last 8 turns raw
-```
+This preserves durable context while reducing the cost of replaying the middle of the conversation.
 
-- **Anchor** — the first message (your project brief) is locked forever. The AI will never forget the brand.
-- **Fact Sheet** — the "middle" history is compressed by the AI into a bullet list of permanent facts.
-- **Working memory** — the last 8 turns stay raw so the AI remembers "no, make it darker" from 2 messages ago.
+### 4. Universal request handoff
 
-Token usage looks like a **staircase that levels off**, not a line to the moon.
-
----
-
-## 💰 Savings Calculator
-
-Open **`calculator.html`** in any browser — no install, no server needed.
-
-Plug in your numbers and it will show you:
-- Estimated token savings per day / month / year
-- Cost savings in $ based on your model's pricing
-- Live per-technique breakdown (toggle each layer on/off to compare)
-- Token usage chart — your bill **with** vs **without** the layer over 20 turns
-- Live message compressor — paste any real message and see it compressed in real time
-
-> Works with Claude, GPT-4o, Gemini, or any custom price per million tokens.
-
----
+The layer can either call the model directly through your own SDK wrapper or prepare the optimized request bundle first.
 
 ## Quick start
 
 ```bash
 git clone <repo>
 cd token-reduction-layer
-npm test   # verify everything works
+npm test
+npm run bench
 ```
 
-### Basic usage (Anthropic)
+## Any-model usage
 
 ```js
 const { TokenReductionLayer } = require('./src');
 
 const trl = new TokenReductionLayer({
-  anthropicApiKey: 'sk-...',   // or set ANTHROPIC_API_KEY env var
+  provider: 'custom',
+  model: 'gpt-4o-mini',
+  modelCaller: async request => {
+    return 'model reply here';
+  },
 });
 
-// First message becomes the permanent ANCHOR
-const r1 = await trl.chat(
-  'We are building Gadiva Hair Oil. Colour: deep gold #C9A84C, midnight black #1A1A1A. ' +
-  'Tagline: "Rooted in Nature, Defined by You." Target: women 25-45.'
+const result = await trl.chat(
+  'Could you please write three launch taglines for Gadiva Hair Oil?'
 );
 
-console.log(r1.reply);
-console.log(r1.compressionStats);  // { originalTokens, compressedTokens, reductionPct }
-console.log(r1.totals);            // session-wide savings + cache stats
+console.log(result.reply);
+console.log(result.compressionStats);
 ```
 
-### Compressor only (any AI provider)
+## OpenAI example
+
+See `examples/openai-compatible.js`.
+
+## Anthropic example
+
+Anthropic still works out of the box:
 
 ```js
-const { compress } = require('./src');
+const { TokenReductionLayer } = require('./src');
 
-const { payload, stats } = compress(
-  'Could you please explain how machine learning and deep learning work?'
-);
-// payload → '{"intent":"question","msg":"explain how ML DL work?"}'
-// stats   → { originalTokens: 16, compressedTokens: 9, reductionPct: 44 }
+const trl = new TokenReductionLayer({
+  provider: 'anthropic',
+  anthropicApiKey: process.env.ANTHROPIC_API_KEY,
+  model: 'claude-sonnet-4-20250514',
+});
 
-// Pass payload to OpenAI / Gemini / Cohere / any provider
+const result = await trl.chat('Explain retrieval augmented generation.');
+console.log(result.reply);
 ```
 
-### Express middleware
+## `prepareRequest()`
 
-```bash
-ANTHROPIC_API_KEY=sk-... node examples/express-middleware.js
+If you want full control over the final API call:
+
+```js
+const trl = new TokenReductionLayer({
+  provider: 'custom',
+  modelCaller: async () => 'ok',
+});
+
+await trl.chat('Write a homepage headline');
+const request = trl.prepareRequest();
 ```
 
-```
-POST /chat        { "message": "...", "sessionId": "user_123" }
-GET  /stats/:id
-POST /reset/:id
-```
+`request` contains:
 
----
+- `system`
+- `messages`
+- `model`
+- `maxTokens`
+- `provider`
 
-## Configuration options
+## Configuration
 
 ```js
 new TokenReductionLayer({
-  // API
-  anthropicApiKey: 'sk-...',          // or ANTHROPIC_API_KEY env var
-  model: 'claude-sonnet-4-20250514',
+  provider: 'custom',
+  model: 'gpt-4o-mini',
   maxTokens: 1024,
 
-  // Compression
+  modelCaller: async request => {},
+  summarizerCaller: async request => {},
+
   compressionEnabled: true,
-  customAbbreviations: {              // add your own domain shortcuts
-    'Gadiva Hair Oil': 'GHO',
-    'colour palette': 'CP',
+  payloadMode: 'raw',                  // 'raw' | 'tagged' | 'json'
+  expandContractions: false,
+  customAbbreviations: {
+    'retrieval augmented generation': 'RAG',
+    'customer relationship management': 'CRM',
   },
 
-  // Semantic cache
   cacheEnabled: true,
-  cacheThreshold: 0.40,              // 0.0–1.0, lower = looser matching
+  cacheThreshold: 0.55,
+  cacheMinSharedKeywords: 2,
+  cacheRequireIntentMatch: true,
   cacheMaxEntries: 500,
-  cacheTtlMs: null,                  // null = no expiry
+  cacheTtlMs: null,
 
-  // Continuous Flow summarizer
   summarizeEnabled: true,
-  summarizeEveryNTurns: 10,          // summarize every N user turns
-  keepRecentMessages: 8,             // raw working-memory window size
-
-  // System prompt override
-  systemPrompt: 'You are a ...',
+  summarizeEveryNTurns: 10,
+  keepRecentMessages: 8,
+  factFormat: 'compact',
 })
 ```
 
----
+## Where the savings usually come from
 
-## File structure
+| Lever | Typical effect | Notes |
+|---|---:|---|
+| Message cleanup | 5-20% per message | Best on chatty prompts |
+| Raw payload instead of JSON | 5-15% vs wrapped payloads | Small but steady |
+| Semantic cache | 100% on hits | Depends on repetition |
+| Memory compaction | 20-60% on long threads | Strongest once history grows |
+| Combined session effect | 20-45% typical | Higher on repetitive workloads |
 
-```
+## Files
+
+```txt
 token-reduction-layer/
-├── src/
-│   ├── constants.js      Shared patterns, helpers, abbreviation dictionary
-│   ├── compressor.js     LOW RISK 3-layer compression pipeline
-│   ├── cache.js          Semantic cache (Jaccard similarity)
-│   ├── summarizer.js     Continuous Flow memory (Anchor + Fact Sheet + Working Mem)
-│   └── index.js          TokenReductionLayer orchestrator
-├── examples/
-│   ├── basic.js                  Anthropic quickstart
-│   ├── express-middleware.js     REST API proxy
-│   └── openai-compatible.js      Compressor-only with OpenAI
-├── calculator.html           Open in browser — interactive savings calculator
-├── tests/
-│   ├── compressor.test.js
-│   └── cache.test.js
-├── package.json
-└── README.md
+|-- src/
+|   |-- constants.js
+|   |-- compressor.js
+|   |-- cache.js
+|   |-- summarizer.js
+|   `-- index.js
+|-- examples/
+|   |-- basic.js
+|   |-- express-middleware.js
+|   `-- openai-compatible.js
+|-- scripts/
+|   `-- benchmark.js
+|-- tests/
+|   |-- compressor.test.js
+|   |-- cache.test.js
+|   `-- index.test.js
+|-- calculator.html
+|-- package.json
+`-- README.md
 ```
 
----
-
-## What each system saves
-
-| Technique | Token saving | Notes |
-|---|---|---|
-| Filler removal | 5–15% per message | Safe, zero risk |
-| Abbreviations | 5–10% per message | AI told the dictionary in system prompt |
-| Semantic cache | 100% on cache hits | Grows more valuable over time |
-| Continuous Flow | 40–70% on history | After turn 10+ |
-| **Combined** | **20–40% typical** | Up to 70%+ on long sessions |
-
----
-
-## Running tests
+## Tests
 
 ```bash
 npm test
 ```
-
----
 
 ## License
 

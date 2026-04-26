@@ -1,15 +1,33 @@
 {
   "name": "token-reduction-layer",
   "version": "2.0.0",
-  "description": "Drop-in middleware that compresses AI prompts and manages conversation memory. Reduces token usage 20-40% safely — keeps brand names, colours, and decisions intact. Includes semantic cache and Continuous Flow summarizer.",
+  "description": "Provider-agnostic middleware that reduces LLM token usage with compact prompts, safer semantic caching, and compressed conversation memory.",
   "main": "src/index.js",
   "scripts": {
-    "test": "node tests/compressor.test.js && node tests/cache.test.js",
+    "test": "node tests/compressor.test.js && node tests/cache.test.js && node tests/index.test.js",
+    "bench": "node scripts/benchmark.js",
     "example": "node examples/basic.js",
     "example:express": "node examples/express-middleware.js"
   },
-  "keywords": ["ai","tokens","compression","anthropic","openai","llm","cost-reduction","prompt-optimization","context-management","semantic-cache","conversation-summarizer"],
+  "keywords": [
+    "ai",
+    "tokens",
+    "compression",
+    "anthropic",
+    "openai",
+    "llm",
+    "cost-reduction",
+    "prompt-optimization",
+    "context-management",
+    "semantic-cache",
+    "conversation-summarizer"
+  ],
   "author": "",
   "license": "MIT",
-  "engines": { "node": ">=18" }
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "js-tiktoken": "^1.0.21"
+  }
 }

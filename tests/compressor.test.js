@@ -4,7 +4,7 @@
  */
 
 const { compress } = require('../src/compressor');
-const { stripFillers, normalize, applyAbbreviations } = require('../src/constants');
+const { stripFillers, normalize, applyAbbreviations, parsePayload } = require('../src/constants');
 
 let passed = 0, failed = 0;
 function test(name, fn) {
@@ -30,7 +30,7 @@ test('preserves brand names untouched', () => {
 
 console.log('\nLayer 2 — Normalization');
 test('expands contractions', () => {
-  assert(normalize("what's the difference").includes('what is'), 'contraction not expanded');
+  assert(normalize("what's the difference", { expandContractions: true }).includes('what is'), 'contraction not expanded');
 });
 test('collapses multiple exclamation marks', () => {
   assert(normalize('Amazing!!!').includes('Amazing.'), 'punctuation not cleaned');
@@ -70,8 +70,21 @@ test('branding words survive compression', () => {
 });
 test('returns intent field', () => {
   const { payload } = compress('Explain the Gadiva brand strategy');
+  const parsed = parsePayload(payload);
+  assert(parsed.msg === 'Explain the Gadiva brand strategy', `expected raw payload, got ${parsed.msg}`);
+});
+test('uses raw payload by default', () => {
+  const { payload } = compress('Write a caption for Gadiva Hair Oil');
+  assert(payload === 'Write a caption for Gadiva Hair Oil', `expected raw payload, got ${payload}`);
+});
+test('supports json payload mode', () => {
+  const { payload } = compress('Explain machine learning', { payloadMode: 'json' });
   const parsed = JSON.parse(payload);
   assert(parsed.intent === 'question', `expected question, got ${parsed.intent}`);
+});
+test('supports tagged payload mode', () => {
+  const { payload } = compress('Write a caption for Gadiva Hair Oil', { payloadMode: 'tagged' });
+  assert(/^c:/.test(payload), `expected create tag, got ${payload}`);
 });
 
 console.log(`\n${passed} passed, ${failed} failed\n`);

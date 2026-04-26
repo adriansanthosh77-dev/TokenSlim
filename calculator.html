@@ -2,652 +2,719 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>Token Reduction Layer — Savings Calculator</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Token Reduction Layer - Session Efficiency Calculator</title>
 <style>
-  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
+  * { box-sizing: border-box; }
   :root {
-    --bg:       #0f1117;
-    --surface:  #1a1d27;
-    --surface2: #22263a;
-    --border:   #2e3248;
-    --accent:   #6c63ff;
-    --accent2:  #00d4aa;
-    --danger:   #ff6b6b;
-    --text:     #e8eaf0;
-    --muted:    #7b82a0;
-    --success:  #00d4aa;
-    --warning:  #ffb347;
-    --radius:   12px;
-    --font:     'Inter', system-ui, sans-serif;
+    --bg: #0e1116;
+    --panel: #171b22;
+    --panel-2: #1d2330;
+    --border: #2c3444;
+    --text: #ecf0f6;
+    --muted: #93a0b7;
+    --accent: #61c7b5;
+    --accent-2: #f0b35f;
+    --danger: #ef7d7d;
+    --ink: #0e1116;
+    --radius: 10px;
+    --font: "Segoe UI", system-ui, sans-serif;
   }
-
   body {
-    background: var(--bg);
+    margin: 0;
+    background:
+      radial-gradient(circle at top left, rgba(97, 199, 181, 0.10), transparent 28%),
+      radial-gradient(circle at bottom right, rgba(240, 179, 95, 0.12), transparent 26%),
+      var(--bg);
     color: var(--text);
     font-family: var(--font);
-    min-height: 100vh;
-    padding: 2rem 1rem;
+    padding: 24px 16px 40px;
   }
-
-  .wrapper {
-    max-width: 860px;
+  .wrap {
+    max-width: 1020px;
     margin: 0 auto;
-    display: flex;
-    flex-direction: column;
-    gap: 24px;
+    display: grid;
+    gap: 18px;
   }
-
-  /* Header */
-  .header {
-    text-align: center;
-    padding: 32px 24px;
-    background: linear-gradient(135deg, #1a1d27 0%, #22263a 100%);
+  .hero, .card {
+    background: rgba(23, 27, 34, 0.92);
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    position: relative;
-    overflow: hidden;
   }
-  .header::before {
-    content: '';
-    position: absolute;
-    top: -60px; left: -60px;
-    width: 200px; height: 200px;
-    background: radial-gradient(circle, rgba(108,99,255,0.15) 0%, transparent 70%);
-    pointer-events: none;
+  .hero {
+    padding: 28px;
   }
-  .header::after {
-    content: '';
-    position: absolute;
-    bottom: -60px; right: -60px;
-    width: 200px; height: 200px;
-    background: radial-gradient(circle, rgba(0,212,170,0.1) 0%, transparent 70%);
-    pointer-events: none;
-  }
-  .badge {
+  .eyebrow {
     display: inline-block;
-    background: rgba(108,99,255,0.2);
-    color: var(--accent);
     font-size: 11px;
-    font-weight: 600;
-    letter-spacing: .08em;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
-    padding: 4px 12px;
-    border-radius: 20px;
-    border: 1px solid rgba(108,99,255,0.3);
-    margin-bottom: 14px;
+    color: var(--accent);
+    margin-bottom: 10px;
   }
-  .header h1 { font-size: 28px; font-weight: 700; margin-bottom: 8px; letter-spacing: -.02em; }
-  .header p  { color: var(--muted); font-size: 15px; line-height: 1.6; }
-
-  /* Cards */
-  .card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 24px;
+  h1 {
+    margin: 0 0 10px;
+    font-size: clamp(28px, 4vw, 42px);
+    line-height: 1.05;
+    font-weight: 700;
   }
-  .card-title {
+  .hero p {
+    margin: 0;
+    max-width: 760px;
+    color: var(--muted);
+    line-height: 1.6;
+    font-size: 15px;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: 1.15fr 0.85fr;
+    gap: 18px;
+  }
+  .stack {
+    display: grid;
+    gap: 18px;
+  }
+  .card { padding: 22px; }
+  .title {
     font-size: 12px;
-    font-weight: 600;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
-    letter-spacing: .08em;
     color: var(--muted);
     margin-bottom: 16px;
   }
-
-  /* Grid */
-  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-  .grid-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
-  @media(max-width: 600px) {
-    .grid-2 { grid-template-columns: 1fr; }
-    .grid-3 { grid-template-columns: 1fr 1fr; }
-    .grid-5 { grid-template-columns: repeat(3, 1fr); }
+  .fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
   }
-
-  /* Inputs */
-  label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; font-weight: 500; }
-  input[type=number], select {
+  .field.full { grid-column: 1 / -1; }
+  label {
+    display: block;
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  input, select, textarea {
     width: 100%;
-    background: var(--surface2);
+    border: 1px solid var(--border);
+    background: var(--panel-2);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font: inherit;
+    outline: none;
+  }
+  textarea {
+    min-height: 92px;
+    resize: vertical;
+    line-height: 1.55;
+  }
+  .segmented {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .segment {
     border: 1px solid var(--border);
     border-radius: 8px;
-    color: var(--text);
-    font-size: 15px;
-    padding: 10px 12px;
-    outline: none;
-    transition: border .15s;
-    appearance: none;
-  }
-  input[type=number]:focus, select:focus { border-color: var(--accent); }
-  input[type=range] {
-    width: 100%;
-    accent-color: var(--accent);
-    margin-top: 4px;
+    background: var(--panel-2);
+    padding: 10px 8px;
+    text-align: center;
     cursor: pointer;
+    min-height: 76px;
   }
-  .range-row { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 2px; }
-
-  /* Technique toggles */
-  .toggles { display: flex; flex-direction: column; gap: 8px; }
-  .toggle-row {
+  .segment.active {
+    border-color: var(--accent);
+    background: rgba(97, 199, 181, 0.10);
+  }
+  .segment strong {
+    display: block;
+    font-size: 13px;
+    margin-bottom: 4px;
+    font-weight: 600;
+  }
+  .segment span {
+    display: block;
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.35;
+  }
+  .toggles {
+    display: grid;
+    gap: 10px;
+  }
+  .toggle {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--panel-2);
+    padding: 12px 14px;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    background: var(--surface2);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 10px 14px;
+    gap: 12px;
     cursor: pointer;
-    transition: border .15s;
-    user-select: none;
   }
-  .toggle-row:hover { border-color: var(--accent); }
-  .toggle-row.active { border-color: var(--accent); background: rgba(108,99,255,0.08); }
-  .toggle-info { display: flex; flex-direction: column; gap: 2px; }
-  .toggle-name { font-size: 13px; font-weight: 500; }
-  .toggle-desc { font-size: 11px; color: var(--muted); }
-  .toggle-saving { font-size: 12px; color: var(--success); font-weight: 600; white-space: nowrap; margin-left: 12px; }
-  .pill {
-    width: 36px; height: 20px;
-    background: var(--border);
-    border-radius: 10px;
-    position: relative;
-    transition: background .15s;
-    flex-shrink: 0;
-    margin-left: 12px;
-  }
-  .pill::after {
-    content: '';
-    position: absolute;
-    width: 14px; height: 14px;
-    background: #fff;
-    border-radius: 50%;
-    top: 3px; left: 3px;
-    transition: transform .15s;
-  }
-  .toggle-row.active .pill { background: var(--accent); }
-  .toggle-row.active .pill::after { transform: translateX(16px); }
-
-  /* Results */
-  .result-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
-  @media(max-width: 600px) { .result-grid { grid-template-columns: repeat(2, 1fr); } }
-  .result-card {
-    background: var(--surface2);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 14px;
-    text-align: center;
-  }
-  .result-card.highlight { border-color: var(--accent); background: rgba(108,99,255,0.08); }
-  .result-card.success  { border-color: var(--success); background: rgba(0,212,170,0.08); }
-  .result-val  { font-size: 26px; font-weight: 700; margin-bottom: 4px; }
-  .result-lbl  { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
-  .result-val.green  { color: var(--success); }
-  .result-val.purple { color: var(--accent); }
-  .result-val.orange { color: var(--warning); }
-
-  /* Breakdown bar */
-  .bar-wrap { margin-top: 16px; }
-  .bar-label { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
-  .bar-track { height: 10px; background: var(--surface2); border-radius: 5px; overflow: hidden; position: relative; }
-  .bar-fill { height: 100%; border-radius: 5px; transition: width .4s cubic-bezier(.4,0,.2,1); }
-  .bar-fill.purple { background: linear-gradient(90deg, var(--accent), #9c93ff); }
-  .bar-fill.green  { background: linear-gradient(90deg, var(--success), #44e8c8); }
-  .bar-fill.orange { background: linear-gradient(90deg, var(--warning), #ffd080); }
-
-  /* Staircase chart */
-  .chart-wrap { margin-top: 8px; }
-  .chart-title { font-size: 12px; color: var(--muted); margin-bottom: 12px; }
-  canvas { width: 100%; max-height: 200px; border-radius: 8px; }
-
-  /* Per-technique breakdown */
-  .breakdown-list { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
-  .breakdown-item { display: flex; align-items: center; gap: 10px; }
-  .breakdown-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
-  .breakdown-bar-wrap { flex: 1; height: 6px; background: var(--surface2); border-radius: 3px; overflow: hidden; }
-  .breakdown-bar { height: 100%; border-radius: 3px; transition: width .4s; }
-  .breakdown-name { font-size: 12px; color: var(--muted); width: 140px; flex-shrink: 0; }
-  .breakdown-pct  { font-size: 12px; font-weight: 600; width: 40px; text-align: right; flex-shrink: 0; }
-
-  /* Live input test */
-  .live-input {
-    width: 100%;
-    background: var(--surface2);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    color: var(--text);
-    font-size: 14px;
-    padding: 12px 14px;
-    outline: none;
-    resize: vertical;
-    min-height: 80px;
-    font-family: var(--font);
-    transition: border .15s;
-    line-height: 1.6;
-  }
-  .live-input:focus { border-color: var(--accent); }
-  .live-stats { display: flex; gap: 12px; margin-top: 10px; flex-wrap: wrap; }
-  .live-stat {
-    background: var(--surface2);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 8px 14px;
-    font-size: 12px;
-    flex: 1;
-    min-width: 120px;
-    text-align: center;
-  }
-  .live-stat-val { font-size: 18px; font-weight: 700; margin-bottom: 2px; }
-  .live-output {
-    background: var(--surface2);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 12px 14px;
+  .toggle.active { border-color: var(--accent); }
+  .toggle strong {
+    display: block;
     font-size: 13px;
-    color: var(--success);
-    font-family: monospace;
-    margin-top: 10px;
-    min-height: 40px;
-    word-break: break-all;
-    line-height: 1.6;
+    margin-bottom: 4px;
+    font-weight: 600;
   }
-
-  /* Divider */
-  .divider { border: none; border-top: 1px solid var(--border); }
-
-  /* Footer */
-  .footer { text-align: center; color: var(--muted); font-size: 12px; padding: 8px; }
-  .footer a { color: var(--accent); text-decoration: none; }
+  .toggle small {
+    color: var(--muted);
+    line-height: 1.35;
+  }
+  .toggle .pct {
+    color: var(--accent);
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .results {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .metric {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--panel-2);
+    padding: 14px;
+  }
+  .metric b {
+    display: block;
+    font-size: 26px;
+    line-height: 1.05;
+    margin-bottom: 4px;
+    font-weight: 700;
+  }
+  .metric span {
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  .metric.accent b { color: var(--accent); }
+  .metric.warn b { color: var(--accent-2); }
+  .metric.danger b { color: var(--danger); }
+  .meter {
+    margin-top: 18px;
+  }
+  .meter-head {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+  .track {
+    height: 10px;
+    border-radius: 999px;
+    background: var(--panel-2);
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+  .fill {
+    height: 100%;
+    width: 0;
+    background: linear-gradient(90deg, var(--accent), #91dfd2);
+  }
+  .notes, .proof, .example {
+    display: grid;
+    gap: 10px;
+  }
+  .note, .proof-row {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--panel-2);
+    padding: 12px 14px;
+  }
+  .note strong, .proof-row strong {
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .note p, .proof-row p {
+    margin: 4px 0 0;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  .proof-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 16px;
+  }
+  .proof-row code {
+    color: var(--accent);
+    font-size: 12px;
+  }
+  .example-output {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--panel-2);
+    padding: 12px 14px;
+    color: var(--accent);
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    font-size: 13px;
+    line-height: 1.6;
+    word-break: break-word;
+  }
+  .footer {
+    color: var(--muted);
+    text-align: center;
+    font-size: 12px;
+    padding-top: 4px;
+  }
+  @media (max-width: 860px) {
+    .grid { grid-template-columns: 1fr; }
+    .fields, .results, .segmented { grid-template-columns: 1fr; }
+  }
 </style>
 </head>
 <body>
-<div class="wrapper">
+  <div class="wrap">
+    <section class="hero">
+      <div class="eyebrow">Token Reduction Layer</div>
+      <h1>Session efficiency, not magic compression.</h1>
+      <p>
+        This calculator models where the repo is actually useful: long sessions, repeated asks, and
+        expensive prompt overhead. Short one-off prompts see modest gains. Repetitive chat workflows see the bigger wins.
+      </p>
+    </section>
 
-  <div class="header">
-    <div class="badge">Token Reduction Layer</div>
-    <h1>💰 Savings Calculator</h1>
-    <p>Estimate how much you'll save on AI API costs by adding the token reduction layer to your app.</p>
-  </div>
+    <div class="grid">
+      <div class="stack">
+        <section class="card">
+          <div class="title">Workload</div>
+          <div class="segmented" id="workload-picker"></div>
+        </section>
 
-  <!-- Usage inputs -->
-  <div class="card">
-    <div class="card-title">Your usage</div>
-    <div class="grid-2">
-      <div>
-        <label>Messages per day</label>
-        <input type="number" id="msgs-per-day" value="1000" min="1" />
+        <section class="card">
+          <div class="title">Inputs</div>
+          <div class="fields">
+            <div class="field">
+              <label for="msgs-per-day">Messages per day</label>
+              <input id="msgs-per-day" type="number" min="1" value="1000" />
+            </div>
+            <div class="field">
+              <label for="avg-words">Average user message words</label>
+              <input id="avg-words" type="number" min="1" value="35" />
+            </div>
+            <div class="field">
+              <label for="avg-turns">Average turns per session</label>
+              <input id="avg-turns" type="number" min="1" value="12" />
+            </div>
+            <div class="field">
+              <label for="system-prompt">System prompt tokens</label>
+              <input id="system-prompt" type="number" min="0" value="120" />
+            </div>
+            <div class="field">
+              <label for="cache-hit-rate">Cache hit rate (%)</label>
+              <input id="cache-hit-rate" type="number" min="0" max="100" value="18" />
+            </div>
+            <div class="field">
+              <label for="history-reduction">History compaction after trigger (%)</label>
+              <input id="history-reduction" type="number" min="0" max="100" value="35" />
+            </div>
+            <div class="field">
+              <label for="summary-trigger">Summarize after turn</label>
+              <input id="summary-trigger" type="number" min="2" value="10" />
+            </div>
+            <div class="field">
+              <label for="price">Model input price ($ / 1M tokens)</label>
+              <select id="price-preset">
+                <option value="2.5">GPT-4o</option>
+                <option value="0.15">GPT-4o mini</option>
+                <option value="3">Claude Sonnet</option>
+                <option value="0.25">Claude Haiku</option>
+                <option value="custom">Custom</option>
+              </select>
+            </div>
+            <div class="field full" id="custom-price-wrap" style="display:none">
+              <label for="custom-price">Custom price ($ / 1M tokens)</label>
+              <input id="custom-price" type="number" min="0.01" step="0.01" value="2.5" />
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="title">Levers</div>
+          <div class="toggles" id="toggles"></div>
+        </section>
+
+        <section class="card">
+          <div class="title">Live prompt example</div>
+          <div class="example">
+            <label for="live-input">Paste a representative user prompt</label>
+            <textarea id="live-input">Could you please kindly explain how machine learning and deep learning work for Gadiva Hair Oil's recommendation engine? Keep colour #C9A84C and tagline "Rooted in Nature, Defined by You." in mind.</textarea>
+            <div class="results">
+              <div class="metric">
+                <b id="live-before">0</b>
+                <span>Before</span>
+              </div>
+              <div class="metric accent">
+                <b id="live-after">0</b>
+                <span>After</span>
+              </div>
+            </div>
+            <div class="example-output" id="live-output"></div>
+          </div>
+        </section>
       </div>
-      <div>
-        <label>Avg message length (words)</label>
-        <input type="number" id="avg-words" value="40" min="1" />
-      </div>
-      <div>
-        <label>Avg conversation turns</label>
-        <input type="number" id="avg-turns" value="12" min="1" />
-      </div>
-      <div>
-        <label>AI model</label>
-        <select id="model-select">
-          <option value="3">Claude Sonnet ($3 / 1M input tokens)</option>
-          <option value="15">Claude Opus ($15 / 1M input tokens)</option>
-          <option value="0.25">Claude Haiku ($0.25 / 1M input tokens)</option>
-          <option value="2.5">GPT-4o ($2.50 / 1M input tokens)</option>
-          <option value="0.15">GPT-4o mini ($0.15 / 1M input tokens)</option>
-          <option value="custom">Custom price...</option>
-        </select>
-      </div>
-      <div id="custom-price-wrap" style="display:none">
-        <label>Custom price ($ per 1M tokens)</label>
-        <input type="number" id="custom-price" value="3" min="0.01" step="0.01" />
+
+      <div class="stack">
+        <section class="card">
+          <div class="title">Estimated impact</div>
+          <div class="results">
+            <div class="metric">
+              <b id="before-total">0</b>
+              <span>Input tokens / day before</span>
+            </div>
+            <div class="metric accent">
+              <b id="after-total">0</b>
+              <span>Input tokens / day after</span>
+            </div>
+            <div class="metric accent">
+              <b id="saved-pct">0%</b>
+              <span>Total reduction</span>
+            </div>
+            <div class="metric warn">
+              <b id="saved-day">$0</b>
+              <span>Saved per day</span>
+            </div>
+            <div class="metric warn">
+              <b id="saved-month">$0</b>
+              <span>Saved per month</span>
+            </div>
+            <div class="metric danger">
+              <b id="saved-year">$0</b>
+              <span>Saved per year</span>
+            </div>
+          </div>
+          <div class="meter">
+            <div class="meter-head">
+              <span>Reduction confidence</span>
+              <span id="confidence-label">Moderate</span>
+            </div>
+            <div class="track"><div class="fill" id="confidence-fill"></div></div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="title">What drives the result</div>
+          <div class="proof" id="proof-list"></div>
+        </section>
+
+        <section class="card">
+          <div class="title">Reality checks</div>
+          <div class="notes">
+            <div class="note">
+              <strong>Short prompts do not save half your bill.</strong>
+              <p>On short one-off requests, most savings come from filler cleanup and smaller fixed prompt overhead.</p>
+            </div>
+            <div class="note">
+              <strong>Summaries only help once history is large enough.</strong>
+              <p>Compressing a tiny thread can cost more than replaying it. Trigger later, not earlier.</p>
+            </div>
+            <div class="note">
+              <strong>Cache hit rate matters more than clever rewriting.</strong>
+              <p>If your users ask variants of the same thing, the savings curve gets much steeper.</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="title">Bench proof</div>
+          <div class="proof">
+            <div class="proof-row">
+              <div>
+                <strong>Prompt cleanup example</strong>
+                <p>Sample benchmark in this repo with the GPT-4o tokenizer.</p>
+              </div>
+              <code>44 -> 39 tokens</code>
+            </div>
+            <div class="proof-row">
+              <div>
+                <strong>Old JSON wrapper vs raw prompt</strong>
+                <p>Removing structural overhead saves tokens every turn.</p>
+              </div>
+              <code>47 -> 39 tokens</code>
+            </div>
+            <div class="proof-row">
+              <div>
+                <strong>Old vs lean system prompt</strong>
+                <p>Fixed prompt overhead can dominate short requests.</p>
+              </div>
+              <code>191 -> 25 tokens</code>
+            </div>
+            <div class="proof-row">
+              <div>
+                <strong>Long-thread memory compaction</strong>
+                <p>Meaningful once the middle of the thread is expensive enough.</p>
+              </div>
+              <code>265 -> 235 tokens</code>
+            </div>
+          </div>
+        </section>
       </div>
     </div>
-  </div>
 
-  <!-- Technique toggles -->
-  <div class="card">
-    <div class="card-title">Techniques — toggle to compare</div>
-    <div class="toggles" id="toggles"></div>
-  </div>
-
-  <!-- Results -->
-  <div class="card">
-    <div class="card-title">Estimated savings</div>
-    <div class="result-grid">
-      <div class="result-card">
-        <div class="result-val" id="r-orig">—</div>
-        <div class="result-lbl">Tokens / day (before)</div>
-      </div>
-      <div class="result-card highlight">
-        <div class="result-val purple" id="r-reduced">—</div>
-        <div class="result-lbl">Tokens / day (after)</div>
-      </div>
-      <div class="result-card success">
-        <div class="result-val green" id="r-pct">—</div>
-        <div class="result-lbl">Token reduction</div>
-      </div>
-      <div class="result-card success">
-        <div class="result-val green" id="r-save-day">—</div>
-        <div class="result-lbl">Saved / day ($)</div>
-      </div>
-    </div>
-
-    <div class="grid-3" style="margin-top:16px">
-      <div class="result-card">
-        <div class="result-val orange" id="r-save-month">—</div>
-        <div class="result-lbl">Saved / month</div>
-      </div>
-      <div class="result-card">
-        <div class="result-val orange" id="r-save-year">—</div>
-        <div class="result-lbl">Saved / year</div>
-      </div>
-      <div class="result-card">
-        <div class="result-val" id="r-cache-hits">—</div>
-        <div class="result-lbl">Est. cache hits / day</div>
-      </div>
-    </div>
-
-    <!-- Per-technique breakdown -->
-    <div style="margin-top:20px">
-      <div class="card-title" style="margin-bottom:10px">Savings by technique</div>
-      <div class="breakdown-list" id="breakdown-list"></div>
-    </div>
-
-    <!-- Token history bar chart -->
-    <div class="chart-wrap">
-      <div class="chart-title">Token usage over 20 turns — with vs without the layer</div>
-      <canvas id="chart" height="180"></canvas>
+    <div class="footer">
+      Estimates use the same repo logic: lean cleanup, cache hit assumptions, and delayed history compaction.
     </div>
   </div>
-
-  <!-- Live message tester -->
-  <div class="card">
-    <div class="card-title">Live message compressor — paste any message</div>
-    <textarea class="live-input" id="live-input" placeholder="Paste a real message here — e.g. 'Could you please kindly explain to me how machine learning works?'"></textarea>
-    <div class="live-stats">
-      <div class="live-stat">
-        <div class="live-stat-val" id="li-before">0</div>
-        <div style="font-size:11px;color:var(--muted)">Original tokens</div>
-      </div>
-      <div class="live-stat">
-        <div class="live-stat-val" style="color:var(--success)" id="li-after">0</div>
-        <div style="font-size:11px;color:var(--muted)">Compressed tokens</div>
-      </div>
-      <div class="live-stat">
-        <div class="live-stat-val" style="color:var(--accent)" id="li-pct">0%</div>
-        <div style="font-size:11px;color:var(--muted)">Reduction</div>
-      </div>
-      <div class="live-stat">
-        <div class="live-stat-val" style="color:var(--warning)" id="li-abbr">0</div>
-        <div style="font-size:11px;color:var(--muted)">Abbrevs applied</div>
-      </div>
-    </div>
-    <div class="live-output" id="live-output">Compressed output will appear here...</div>
-  </div>
-
-  <div class="footer">
-    Token Reduction Layer &nbsp;·&nbsp; MIT License &nbsp;·&nbsp;
-    <a href="https://github.com" target="_blank">GitHub</a>
-    &nbsp;·&nbsp; Token counts are estimates (~words × 1.35)
-  </div>
-
-</div>
 
 <script>
-// ─── Compression logic (mirrors src/) ──────────────────────────────────────
-const FILLERS=[/\b(?:please\s+)?(?:kindly\s+)?could\s+you\s+(?:please\s+)?/gi,/\bi\s+was\s+wondering\s+if\s+(?:you\s+could\s+)?/gi,/\bi\s+would\s+(?:really\s+)?like\s+(?:to\s+(?:ask|know)\s+)?/gi,/\bwould\s+you\s+mind\s+/gi,/\bjust\s+(?:wanted|checking|asking|wondering)\s+/gi,/\bthanks?\s*(?:in\s+advance|a\s+lot|so\s+much)?\s*/gi,/\bhope\s+you(?:'re|re)\s+doing\s+well\.?\s*/gi,/\bi\s+(?:just|really|honestly|basically|literally)\s+/gi,/\bactually\b\s*/gi,/\bvery\s+very\b/gi,/\b(?:um+|uh+|er+)\b\s*/gi,/\bso\s+basically\b\s*/gi,/\byou\s+know\b\s*/gi,/\bkind\s+of\b\s*/gi,/\bsort\s+of\b\s*/gi];
-const CONTRS=[[/\bwhat's\b/gi,'what is'],[/\bit's\b/gi,'it is'],[/\bi'm\b/gi,'I am'],[/\bcan't\b/gi,'cannot'],[/\bdon't\b/gi,'do not'],[/\bisn't\b/gi,'is not'],[/\bwon't\b/gi,'will not'],[/\bdidn't\b/gi,'did not'],[/\bwouldn't\b/gi,'would not'],[/\bthey're\b/gi,'they are'],[/\byou're\b/gi,'you are'],[/\bwe're\b/gi,'we are'],[/\bthat's\b/gi,'that is'],[/\bthere's\b/gi,'there is']];
-const ABBREVS={'machine learning':'ML','artificial intelligence':'AI','natural language processing':'NLP','application programming interface':'API','user interface':'UI','user experience':'UX','database':'DB','javascript':'JS','typescript':'TS','large language model':'LLM','neural network':'NN','deep learning':'DL','as soon as possible':'ASAP','application':'app','repository':'repo','development':'dev','production':'prod','configuration':'config','documentation':'docs'};
+const workloads = [
+  {
+    id: 'short',
+    name: 'Short prompts',
+    blurb: 'Mostly one-off asks',
+    values: { msgs: 800, words: 26, turns: 4, system: 90, cache: 5, history: 10, trigger: 12 }
+  },
+  {
+    id: 'chat',
+    name: 'Chat sessions',
+    blurb: 'Normal assistant use',
+    values: { msgs: 1000, words: 35, turns: 12, system: 120, cache: 18, history: 35, trigger: 10 }
+  },
+  {
+    id: 'long',
+    name: 'Long sessions',
+    blurb: 'Heavy context replay',
+    values: { msgs: 1200, words: 42, turns: 22, system: 140, cache: 22, history: 45, trigger: 10 }
+  },
+  {
+    id: 'repeat',
+    name: 'Repetitive ops',
+    blurb: 'Support or internal tooling',
+    values: { msgs: 2000, words: 32, turns: 10, system: 110, cache: 38, history: 30, trigger: 8 }
+  }
+];
 
-function tok(t){return Math.max(1,Math.ceil((t||'').trim().split(/\s+/).length*1.35))}
-function stripFillers(t){let o=t;for(const p of FILLERS)o=o.replace(p,' ');return o.replace(/\s{2,}/g,' ').trim()}
-function normalize(t){let o=t;for(const[p,r]of CONTRS)o=o.replace(p,r);return o.replace(/!+/g,'.').replace(/\?+/g,'?').replace(/\.{2,}/g,'.').replace(/\s{2,}/g,' ').trim()}
-function applyAbbrevs(t){let o=t;let n=0;for(const[f,a]of Object.entries(ABBREVS)){const re=new RegExp('\\b'+f+'\\b','gi');if(re.test(o)){n++;o=o.replace(re,a);}}return{text:o,count:n}}
+const levers = [
+  { id: 'cleanup', name: 'Message cleanup', desc: 'Filler removal and safe abbreviations on each incoming prompt.', weight: 10, active: true },
+  { id: 'raw', name: 'Lean payload format', desc: 'Send raw compressed prompts instead of JSON wrappers.', weight: 6, active: true },
+  { id: 'cache', name: 'Semantic cache', desc: 'Return cached answers for meaningfully similar repeated requests.', weight: 0, active: true },
+  { id: 'memory', name: 'Thread compaction', desc: 'Replace expensive middle history with compact facts after enough turns.', weight: 0, active: true }
+];
 
-function compressFull(raw){
-  const s1=stripFillers(raw);
-  const s2=normalize(s1);
-  const{text:s3,count:abbrCount}=applyAbbrevs(s2);
-  return{
-    compressed:s3,
-    payload:JSON.stringify({intent:'question',msg:s3}),
-    t0:tok(raw),t1:tok(s1),t2:tok(s2),t3:tok(s3),
-    abbrCount
+const fillerPatterns = [
+  /\b(?:please\s+)?(?:kindly\s+)?could\s+you\s+(?:please\s+)?/gi,
+  /\bi\s+was\s+wondering\s+if\s+(?:you\s+could\s+)?/gi,
+  /\bkindly\b\s*/gi,
+  /\bthanks?\s*(?:in\s+advance|a\s+lot|so\s+much)?\s*/gi,
+  /\bjust\s+(?:wanted|checking|asking|wondering)\s+/gi
+];
+
+const abbreviations = {
+  'machine learning': 'ML',
+  'artificial intelligence': 'AI',
+  'large language model': 'LLM',
+  'deep learning': 'DL',
+  'application programming interface': 'API',
+  'retrieval augmented generation': 'RAG'
+};
+
+let workloadId = 'chat';
+
+function q(id) { return document.getElementById(id); }
+function wordsToTokens(words) { return Math.ceil(words * 1.35); }
+function fmtInt(n) {
+  if (n >= 1000000) return (n / 1000000).toFixed(1) + 'M';
+  if (n >= 1000) return (n / 1000).toFixed(1) + 'K';
+  return Math.round(n).toString();
+}
+function fmtUsd(n) {
+  if (n >= 1000) return '$' + (n / 1000).toFixed(1) + 'K';
+  if (n >= 100) return '$' + Math.round(n);
+  return '$' + n.toFixed(2);
+}
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+
+function compressPrompt(text) {
+  let out = text.trim();
+  for (const pattern of fillerPatterns) out = out.replace(pattern, ' ');
+  for (const [full, short] of Object.entries(abbreviations)) {
+    out = out.replace(new RegExp('\\b' + full + '\\b', 'gi'), short);
+  }
+  out = out.replace(/\s{2,}/g, ' ').trim();
+  return out;
+}
+
+function pricePerMillion() {
+  return q('price-preset').value === 'custom'
+    ? Number(q('custom-price').value || 0)
+    : Number(q('price-preset').value || 0);
+}
+
+function currentValues() {
+  return {
+    msgs: Number(q('msgs-per-day').value || 0),
+    words: Number(q('avg-words').value || 0),
+    turns: Number(q('avg-turns').value || 0),
+    system: Number(q('system-prompt').value || 0),
+    cache: clamp(Number(q('cache-hit-rate').value || 0), 0, 100),
+    history: clamp(Number(q('history-reduction').value || 0), 0, 100),
+    trigger: Math.max(2, Number(q('summary-trigger').value || 2)),
+    price: pricePerMillion()
   };
 }
 
-// ─── Technique definitions ─────────────────────────────────────────────────
-const TECHNIQUES=[
-  {id:'filler',  name:'Filler removal',          desc:'Strips "could you please / I was wondering if"', color:'#6c63ff', baseSavingPct:12, active:true},
-  {id:'normalize',name:'Normalization',           desc:'Expands contractions, cleans punctuation',        color:'#9c93ff', baseSavingPct:5,  active:true},
-  {id:'abbrev',  name:'Abbreviations',            desc:'"machine learning" → ML, etc.',                  color:'#00d4aa', baseSavingPct:8,  active:true},
-  {id:'cache',   name:'Semantic cache',           desc:'Similar questions return cached reply (0 tokens)',color:'#ffb347', baseSavingPct:22, active:true},
-  {id:'summary', name:'Continuous Flow memory',   desc:'History replaced by Anchor + Fact Sheet',        color:'#ff6b6b', baseSavingPct:28, active:true},
-];
-
-// ─── State ─────────────────────────────────────────────────────────────────
-function getPricePerMillion(){
-  const sel=document.getElementById('model-select');
-  if(sel.value==='custom') return parseFloat(document.getElementById('custom-price').value)||3;
-  return parseFloat(sel.value)||3;
-}
-function getMsgsPerDay(){ return parseInt(document.getElementById('msgs-per-day').value)||1000 }
-function getAvgWords(){ return parseInt(document.getElementById('avg-words').value)||40 }
-function getAvgTurns(){ return parseInt(document.getElementById('avg-turns').value)||12 }
-
-function getActiveTechniques(){ return TECHNIQUES.filter(t=>t.active) }
-
-function calcCombinedReduction(){
-  let remaining=1;
-  for(const t of getActiveTechniques()) remaining*=(1-t.baseSavingPct/100);
-  return Math.round((1-remaining)*100);
+function renderWorkloads() {
+  q('workload-picker').innerHTML = '';
+  for (const workload of workloads) {
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'segment' + (workload.id === workloadId ? ' active' : '');
+    el.innerHTML = `<strong>${workload.name}</strong><span>${workload.blurb}</span>`;
+    el.addEventListener('click', () => {
+      workloadId = workload.id;
+      const v = workload.values;
+      q('msgs-per-day').value = v.msgs;
+      q('avg-words').value = v.words;
+      q('avg-turns').value = v.turns;
+      q('system-prompt').value = v.system;
+      q('cache-hit-rate').value = v.cache;
+      q('history-reduction').value = v.history;
+      q('summary-trigger').value = v.trigger;
+      renderWorkloads();
+      recalc();
+    });
+    q('workload-picker').appendChild(el);
+  }
 }
 
-// ─── Render toggles ────────────────────────────────────────────────────────
-function renderToggles(){
-  const wrap=document.getElementById('toggles');
-  wrap.innerHTML='';
-  TECHNIQUES.forEach(t=>{
-    const row=document.createElement('div');
-    row.className='toggle-row'+(t.active?' active':'');
-    row.innerHTML=`
-      <div class="toggle-info">
-        <div class="toggle-name" style="color:${t.active?t.color:'var(--text)'}">${t.name}</div>
-        <div class="toggle-desc">${t.desc}</div>
+function renderToggles() {
+  q('toggles').innerHTML = '';
+  for (const lever of levers) {
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'toggle' + (lever.active ? ' active' : '');
+    const pct = lever.id === 'cache'
+      ? `${q('cache-hit-rate').value || 0}%`
+      : lever.id === 'memory'
+        ? `${q('history-reduction').value || 0}%`
+        : `${lever.weight}%`;
+    el.innerHTML = `
+      <div>
+        <strong>${lever.name}</strong>
+        <small>${lever.desc}</small>
       </div>
-      <div style="display:flex;align-items:center;gap:8px">
-        <span class="toggle-saving" style="color:${t.active?t.color:'var(--muted)'}">${t.active?'-'+t.baseSavingPct+'%':'off'}</span>
-        <div class="pill"></div>
-      </div>`;
-    row.addEventListener('click',()=>{
-      t.active=!t.active;
+      <div class="pct">${lever.active ? pct : 'off'}</div>
+    `;
+    el.addEventListener('click', () => {
+      lever.active = !lever.active;
       renderToggles();
       recalc();
     });
-    wrap.appendChild(row);
-  });
+    q('toggles').appendChild(el);
+  }
 }
 
-// ─── Main recalc ───────────────────────────────────────────────────────────
-function fmt(n){ return n>=1000000?(n/1000000).toFixed(1)+'M':n>=1000?(n/1000).toFixed(1)+'K':Math.round(n).toString() }
-function fmtUSD(n){ if(n>=1000)return '$'+(n/1000).toFixed(1)+'K'; if(n>=100)return '$'+Math.round(n); return '$'+n.toFixed(2); }
+function recalc() {
+  const v = currentValues();
+  const perMsgTokens = wordsToTokens(v.words);
+  const promptReduction = levers.find(x => x.id === 'cleanup').active ? 0.10 : 0;
+  const rawReduction = levers.find(x => x.id === 'raw').active ? 0.06 : 0;
+  const cacheReduction = levers.find(x => x.id === 'cache').active ? v.cache / 100 : 0;
 
-function recalc(){
-  const msgsDay=getMsgsPerDay();
-  const avgWords=getAvgWords();
-  const avgTurns=getAvgTurns();
-  const pricePerM=getPricePerMillion();
+  const baseHistoryTurns = Math.max(v.turns - 1, 0);
+  const historyMultiplierBefore = 1 + baseHistoryTurns / 2;
+  let historyMultiplierAfter = historyMultiplierBefore;
 
-  const tokPerMsg=Math.ceil(avgWords*1.35);
-  const historyMultiplier=avgTurns; // each msg resent every turn
-  const origToksDay=tokPerMsg*msgsDay*historyMultiplier;
+  if (levers.find(x => x.id === 'memory').active && v.turns >= v.trigger) {
+    const heavyTurns = Math.max(v.turns - v.trigger + 1, 0);
+    const compactedTurns = heavyTurns * (1 - v.history / 100);
+    historyMultiplierAfter = 1 + ((v.trigger - 1) + compactedTurns) / 2;
+  }
 
-  const totalPct=calcCombinedReduction();
-  const reducedToksDay=Math.round(origToksDay*(1-totalPct/100));
-  const savedToksDay=origToksDay-reducedToksDay;
+  const beforePerRequest = v.system + (perMsgTokens * historyMultiplierBefore);
+  const cleanedPromptTokens = perMsgTokens * (1 - promptReduction) * (1 - rawReduction);
+  const afterPerRequest = (v.system * (levers.find(x => x.id === 'raw').active ? 0.75 : 1)) +
+    (cleanedPromptTokens * historyMultiplierAfter);
 
-  const costDay=origToksDay/1e6*pricePerM;
-  const saveDayUSD=savedToksDay/1e6*pricePerM;
+  const beforeDay = beforePerRequest * v.msgs;
+  const afterUncachedDay = afterPerRequest * v.msgs;
+  const afterDay = afterUncachedDay * (1 - cacheReduction);
+  const savedDay = beforeDay - afterDay;
+  const savedPct = beforeDay ? (savedDay / beforeDay) * 100 : 0;
 
-  // cache hits estimate
-  const cacheT=TECHNIQUES.find(t=>t.id==='cache');
-  const cacheHitsDay=cacheT&&cacheT.active?Math.round(msgsDay*0.22):0;
+  q('before-total').textContent = fmtInt(beforeDay);
+  q('after-total').textContent = fmtInt(afterDay);
+  q('saved-pct').textContent = savedPct.toFixed(1) + '%';
+  q('saved-day').textContent = fmtUsd((savedDay / 1000000) * v.price);
+  q('saved-month').textContent = fmtUsd((savedDay / 1000000) * v.price * 30);
+  q('saved-year').textContent = fmtUsd((savedDay / 1000000) * v.price * 365);
 
-  document.getElementById('r-orig').textContent=fmt(origToksDay);
-  document.getElementById('r-reduced').textContent=fmt(reducedToksDay);
-  document.getElementById('r-pct').textContent=totalPct+'%';
-  document.getElementById('r-save-day').textContent=fmtUSD(saveDayUSD);
-  document.getElementById('r-save-month').textContent=fmtUSD(saveDayUSD*30);
-  document.getElementById('r-save-year').textContent=fmtUSD(saveDayUSD*365);
-  document.getElementById('r-cache-hits').textContent=fmt(cacheHitsDay);
+  const confidence = clamp(
+    20 +
+    (v.turns >= v.trigger ? 25 : 0) +
+    Math.min(v.cache, 35) +
+    (v.system >= 100 ? 15 : 5),
+    10,
+    95
+  );
+  q('confidence-fill').style.width = confidence + '%';
+  q('confidence-label').textContent =
+    confidence < 35 ? 'Low' :
+    confidence < 65 ? 'Moderate' :
+    confidence < 85 ? 'Strong' : 'Very strong';
 
-  // Breakdown bars
-  const blist=document.getElementById('breakdown-list');
-  blist.innerHTML='';
-  let cumulative=0;
-  TECHNIQUES.forEach(t=>{
-    const contrib=t.active?t.baseSavingPct:0;
-    const el=document.createElement('div');
-    el.className='breakdown-item';
-    el.innerHTML=`
-      <div class="breakdown-name" style="color:${t.active?t.color:'var(--muted)'}">${t.name}</div>
-      <div class="breakdown-bar-wrap">
-        <div class="breakdown-bar" style="width:${contrib*2}%;background:${t.active?t.color:'var(--border)'}"></div>
+  const proofRows = [
+    {
+      title: 'Prompt cleanup',
+      value: `${promptReduction && levers.find(x => x.id === 'cleanup').active ? 'about 10%' : 'off'}`,
+      desc: 'Comes from removing filler and shortening repeated long phrases.'
+    },
+    {
+      title: 'Payload overhead',
+      value: `${levers.find(x => x.id === 'raw').active ? 'about 6%' : 'off'}`,
+      desc: 'Raw compressed prompts are cheaper than wrapping each turn in structure.'
+    },
+    {
+      title: 'Cache effect',
+      value: `${levers.find(x => x.id === 'cache').active ? v.cache + '%' : 'off'}`,
+      desc: 'Every cache hit removes an entire model call from the input side.'
+    },
+    {
+      title: 'History pressure',
+      value: `${historyMultiplierBefore.toFixed(1)}x -> ${historyMultiplierAfter.toFixed(1)}x`,
+      desc: 'This is the replay multiplier from carrying previous turns forward.'
+    }
+  ];
+  q('proof-list').innerHTML = proofRows.map(row => `
+    <div class="proof-row">
+      <div>
+        <strong>${row.title}</strong>
+        <p>${row.desc}</p>
       </div>
-      <div class="breakdown-pct" style="color:${t.active?t.color:'var(--muted)'}">${t.active?'-'+contrib+'%':'off'}</div>`;
-    blist.appendChild(el);
-    if(t.active) cumulative+=contrib;
-  });
+      <code>${row.value}</code>
+    </div>
+  `).join('');
 
-  drawChart(avgTurns, tokPerMsg, totalPct);
+  const raw = q('live-input').value.trim();
+  const compressed = compressPrompt(raw);
+  const before = raw ? wordsToTokens(raw.split(/\s+/).length) : 0;
+  const after = compressed ? wordsToTokens(compressed.split(/\s+/).length) : 0;
+  q('live-before').textContent = before;
+  q('live-after').textContent = after;
+  q('live-output').textContent = compressed || 'Compressed example will appear here.';
 }
 
-// ─── Staircase chart ───────────────────────────────────────────────────────
-function drawChart(turns, tokPerMsg, reductionPct){
-  const canvas=document.getElementById('chart');
-  const ctx=canvas.getContext('2d');
-  canvas.width=canvas.offsetWidth*window.devicePixelRatio||800;
-  canvas.height=180*window.devicePixelRatio||180;
-  ctx.scale(window.devicePixelRatio,window.devicePixelRatio||1);
-  const W=canvas.offsetWidth||800, H=180;
-  ctx.clearRect(0,0,W,H);
+['msgs-per-day', 'avg-words', 'avg-turns', 'system-prompt', 'cache-hit-rate', 'history-reduction', 'summary-trigger', 'custom-price', 'live-input']
+  .forEach(id => q(id).addEventListener('input', () => {
+    renderToggles();
+    recalc();
+  }));
 
-  const pad={t:10,r:20,b:30,l:60};
-  const cW=W-pad.l-pad.r, cH=H-pad.t-pad.b;
-
-  const maxTurns=Math.min(turns,20);
-  const withoutData=[], withData=[];
-  const summaryEvery=10;
-
-  let withoutCum=0, withCum=0;
-  for(let i=1;i<=maxTurns;i++){
-    withoutCum+=tokPerMsg*i;
-    // summarizer kicks in every summaryEvery turns — history plateaus
-    const summaryApplied=TECHNIQUES.find(t=>t.id==='summary')?.active;
-    const historyMult = summaryApplied && i>summaryEvery ? summaryEvery*0.3 : i;
-    withCum+=tokPerMsg*historyMult*(1-reductionPct/100);
-    withoutData.push(withoutCum);
-    withData.push(withCum);
-  }
-
-  const maxVal=Math.max(...withoutData);
-
-  function toX(i){ return pad.l+((i)/(maxTurns-1||1))*cW }
-  function toY(v){ return pad.t+cH-(v/maxVal)*cH }
-
-  // Grid lines
-  ctx.strokeStyle='rgba(46,50,72,0.8)';
-  ctx.lineWidth=1;
-  for(let g=0;g<=4;g++){
-    const y=pad.t+(g/4)*cH;
-    ctx.beginPath();ctx.moveTo(pad.l,y);ctx.lineTo(pad.l+cW,y);ctx.stroke();
-    ctx.fillStyle='rgba(123,130,160,0.7)';
-    ctx.font='10px Inter,system-ui,sans-serif';
-    ctx.textAlign='right';
-    ctx.fillText(fmt(maxVal*(1-g/4)),pad.l-6,y+4);
-  }
-
-  // X axis labels
-  ctx.fillStyle='rgba(123,130,160,0.7)';
-  ctx.font='10px Inter,system-ui,sans-serif';
-  ctx.textAlign='center';
-  [1,5,10,15,20].filter(n=>n<=maxTurns).forEach(n=>{
-    ctx.fillText('T'+n, toX(n-1), H-pad.b+14);
-  });
-
-  function drawLine(data, color, dashed=false){
-    ctx.beginPath();
-    ctx.strokeStyle=color;
-    ctx.lineWidth=2.5;
-    if(dashed){ctx.setLineDash([6,4]);}else{ctx.setLineDash([]);}
-    data.forEach((v,i)=>{ i===0?ctx.moveTo(toX(i),toY(v)):ctx.lineTo(toX(i),toY(v)); });
-    ctx.stroke();
-    ctx.setLineDash([]);
-  }
-
-  function fillArea(data, color){
-    ctx.beginPath();
-    ctx.moveTo(toX(0),toY(0));
-    data.forEach((v,i)=>ctx.lineTo(toX(i),toY(v)));
-    ctx.lineTo(toX(data.length-1),toY(0));
-    ctx.closePath();
-    ctx.fillStyle=color;
-    ctx.fill();
-  }
-
-  fillArea(withoutData,'rgba(255,107,107,0.08)');
-  fillArea(withData,'rgba(108,99,255,0.12)');
-  drawLine(withoutData,'rgba(255,107,107,0.8)',true);
-  drawLine(withData,'rgba(108,99,255,0.9)');
-
-  // Legend
-  ctx.font='11px Inter,system-ui,sans-serif';
-  ctx.setLineDash([6,4]);
-  ctx.strokeStyle='rgba(255,107,107,0.8)';ctx.lineWidth=2;
-  ctx.beginPath();ctx.moveTo(pad.l,H-6);ctx.lineTo(pad.l+20,H-6);ctx.stroke();
-  ctx.setLineDash([]);
-  ctx.fillStyle='rgba(123,130,160,0.9)';ctx.textAlign='left';
-  ctx.fillText('Without layer',pad.l+24,H-3);
-
-  ctx.strokeStyle='rgba(108,99,255,0.9)';ctx.lineWidth=2;
-  ctx.beginPath();ctx.moveTo(pad.l+130,H-6);ctx.lineTo(pad.l+150,H-6);ctx.stroke();
-  ctx.fillText('With layer',pad.l+154,H-3);
-}
-
-// ─── Live compressor ───────────────────────────────────────────────────────
-document.getElementById('live-input').addEventListener('input', function(){
-  const raw=this.value;
-  if(!raw.trim()){
-    document.getElementById('li-before').textContent='0';
-    document.getElementById('li-after').textContent='0';
-    document.getElementById('li-pct').textContent='0%';
-    document.getElementById('li-abbr').textContent='0';
-    document.getElementById('live-output').textContent='Compressed output will appear here...';
-    return;
-  }
-  const{compressed,payload,t0,t3,abbrCount}=compressFull(raw);
-  const pct=Math.round((1-t3/t0)*100);
-  document.getElementById('li-before').textContent=t0;
-  document.getElementById('li-after').textContent=t3;
-  document.getElementById('li-pct').textContent=(pct>0?'-':'')+pct+'%';
-  document.getElementById('li-abbr').textContent=abbrCount;
-  document.getElementById('live-output').textContent=payload;
-});
-
-// ─── Wire inputs ───────────────────────────────────────────────────────────
-['msgs-per-day','avg-words','avg-turns','custom-price'].forEach(id=>{
-  document.getElementById(id)?.addEventListener('input',recalc);
-});
-document.getElementById('model-select').addEventListener('change',function(){
-  document.getElementById('custom-price-wrap').style.display=this.value==='custom'?'block':'none';
+q('price-preset').addEventListener('change', () => {
+  q('custom-price-wrap').style.display = q('price-preset').value === 'custom' ? 'block' : 'none';
   recalc();
 });
 
-window.addEventListener('resize',()=>recalc());
-
-// ─── Init ──────────────────────────────────────────────────────────────────
+renderWorkloads();
 renderToggles();
 recalc();
 </script>

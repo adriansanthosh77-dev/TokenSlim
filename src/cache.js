@@ -17,6 +17,20 @@ const NOISE = new Set([
   'when','where','who','which',
 ]);
 
+function extractLiterals(text) {
+  const source = String(text || '');
+  const hex = source.match(/#[0-9a-f]{3,8}\b/gi) || [];
+  const quoted = [...source.matchAll(/"([^"]+)"|'([^']+)'/g)]
+    .map(match => (match[1] || match[2] || '').trim().toLowerCase())
+    .filter(Boolean);
+  const numbers = source.match(/\b\d+(?:\.\d+)?\b/g) || [];
+  return {
+    hex: new Set(hex.map(value => value.toLowerCase())),
+    quoted: new Set(quoted),
+    numbers: new Set(numbers),
+  };
+}
+
 function getKeywords(text) {
   return new Set(
     text.toLowerCase()
@@ -26,13 +40,28 @@ function getKeywords(text) {
   );
 }
 
-function similarity(a, b) {
+function literalConflictScore(a, b) {
+  const la = extractLiterals(a);
+  const lb = extractLiterals(b);
+  for (const key of ['hex', 'quoted', 'numbers']) {
+    if (la[key].size && lb[key].size) {
+      const overlap = [...la[key]].some(value => lb[key].has(value));
+      if (!overlap) return 0;
+    }
+  }
+  return 1;
+}
+
+function similarity(a, b, options = {}) {
   const ka = getKeywords(a);
   const kb = getKeywords(b);
   if (!ka.size || !kb.size) return 0;
+  if (literalConflictScore(a, b) === 0) return 0;
   const inter = [...ka].filter(w => kb.has(w)).length;
   const union = new Set([...ka, ...kb]).size;
   const jaccard = inter / union;
+  const overlapFloor = options.minSharedKeywords ?? 1;
+  if (inter < overlapFloor) return 0;
   // Substring bonus: if one query is contained in the other, boost score
   const al = a.toLowerCase();
   const bl = b.toLowerCase();
@@ -51,6 +80,8 @@ class SemanticCache {
     this.threshold  = options.threshold  ?? 0.40;
     this.maxEntries = options.maxEntries ?? 500;
     this.ttlMs      = options.ttlMs      ?? null;
+    this.minSharedKeywords = options.minSharedKeywords ?? 1;
+    this.requireIntentMatch = options.requireIntentMatch ?? true;
     this.entries    = [];
     this.hits       = 0;
     this.misses     = 0;
@@ -60,13 +91,15 @@ class SemanticCache {
    * Look up a query. Returns hit object or null.
    * @returns {{ reply, similarity, originalQuery } | null}
    */
-  get(query) {
+  get(query, options = {}) {
     this._evictExpired();
     if (this.entries.length === 0) { this.misses++; return null; }
 
+    const queryIntent = options.intent || null;
     let best = null, bestSim = 0;
     for (const entry of this.entries) {
-      const sim = similarity(query, entry.query);
+      if (this.requireIntentMatch && queryIntent && entry.intent && queryIntent !== entry.intent) continue;
+      const sim = similarity(query, entry.query, { minSharedKeywords: this.minSharedKeywords });
       if (sim > bestSim) { bestSim = sim; best = entry; }
     }
 
@@ -74,18 +107,18 @@ class SemanticCache {
       this.hits++;
       best.hitCount  = (best.hitCount || 0) + 1;
       best.lastHit   = Date.now();
-      return { reply: best.reply, similarity: bestSim, originalQuery: best.query };
+      return { reply: best.reply, similarity: bestSim, originalQuery: best.query, intent: best.intent || null };
     }
     this.misses++;
     return null;
   }
 
   /** Store a query + reply. */
-  set(query, reply) {
+  set(query, reply, options = {}) {
     const idx = this.entries.findIndex(e => e.query === query);
     if (idx !== -1) this.entries.splice(idx, 1);
     if (this.entries.length >= this.maxEntries) this.entries.shift();
-    this.entries.push({ query, reply, storedAt: Date.now(), hitCount: 0 });
+    this.entries.push({ query, reply, intent: options.intent || null, storedAt: Date.now(), hitCount: 0 });
   }
 
   _evictExpired() {

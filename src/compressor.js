@@ -22,6 +22,7 @@ const {
   normalize,
   applyAbbreviations,
   inferIntent,
+  formatPayload,
 } = require('./constants');
 
 /**
@@ -34,15 +35,22 @@ const {
  * @returns {{ original, compressed, payload, stats, abbreviationsApplied }}
  */
 function compress(rawText, options = {}) {
-  const { customAbbreviations = {}, minWords = 3 } = options;
+  const {
+    customAbbreviations = {},
+    minWords = 3,
+    payloadMode = 'raw',
+    expandContractions = false,
+  } = options;
 
   if (!rawText || rawText.trim().split(/\s+/).length < minWords) {
+    const intent = inferIntent(rawText || '');
     return {
       original: rawText,
       compressed: rawText,
-      payload: JSON.stringify({ intent: inferIntent(rawText || ''), msg: rawText }),
+      payload: formatPayload(intent, rawText, payloadMode),
       stats: { originalTokens: estimateTokens(rawText), compressedTokens: estimateTokens(rawText), reductionPct: 0 },
       abbreviationsApplied: [],
+      intent,
     };
   }
 
@@ -50,10 +58,11 @@ function compress(rawText, options = {}) {
   const s1 = stripFillers(rawText);
 
   // Layer 2 — normalization
-  const s2 = normalize(s1);
+  const s2 = normalize(s1, { expandContractions });
 
   // Layer 3 — abbreviations (stop-words + semantic intentionally skipped)
   const { text: compressed, applied } = applyAbbreviations(s2, customAbbreviations);
+  const intent = inferIntent(compressed);
 
   const originalTokens   = estimateTokens(rawText);
   const compressedTokens = estimateTokens(compressed);
@@ -61,8 +70,9 @@ function compress(rawText, options = {}) {
   return {
     original: rawText,
     compressed,
-    payload: JSON.stringify({ intent: inferIntent(compressed), msg: compressed }),
+    payload: formatPayload(intent, compressed, payloadMode),
     abbreviationsApplied: applied,
+    intent,
     stats: {
       originalTokens,
       compressedTokens,

@@ -11,6 +11,7 @@ const FILLER_PATTERNS = [
   /\bjust\s+(?:wanted|checking|asking|wondering)\s+/gi,
   /\bthanks?\s*(?:in\s+advance|a\s+lot|so\s+much)?\s*/gi,
   /\bhope\s+you(?:'re|re)\s+doing\s+well\.?\s*/gi,
+  /\bkindly\b\s*/gi,
   /\bi\s+(?:just|really|honestly|basically|literally)\s+/gi,
   /\bactually\b\s*/gi,
   /\bvery\s+very\b/gi,
@@ -55,6 +56,15 @@ const DEFAULT_ABBREVIATIONS = {
   'documentation': 'docs',
 };
 
+const INTENT_CODES = {
+  question: 'q',
+  create: 'c',
+  edit: 'e',
+  retrieve: 'r',
+  yesno: 'y',
+  instruct: 'i',
+};
+
 /** Estimate token count (~words × 1.35) */
 function estimateTokens(text) {
   if (!text) return 0;
@@ -68,11 +78,17 @@ function stripFillers(text) {
   return out.replace(/\s{2,}/g, ' ').trim();
 }
 
-/** Expand contractions + clean punctuation */
-function normalize(text) {
+/** Clean punctuation while preserving literal values */
+function normalize(text, options = {}) {
+  const { expandContractions = false } = options;
   let out = text;
-  for (const [pattern, replacement] of CONTRACTIONS) out = out.replace(pattern, replacement);
+  if (expandContractions) {
+    for (const [pattern, replacement] of CONTRACTIONS) out = out.replace(pattern, replacement);
+  }
   return out
+    .replace(/\s*([,:;])\s*/g, '$1 ')
+    .replace(/\s*\(\s*/g, ' (')
+    .replace(/\s*\)\s*/g, ') ')
     .replace(/!+/g, '.')
     .replace(/\?+/g, '?')
     .replace(/\.{2,}/g, '.')
@@ -103,7 +119,26 @@ function inferIntent(text) {
   return 'instruct';
 }
 
+function formatPayload(intent, message, mode = 'tagged') {
+  if (mode === 'raw') return message;
+  if (mode === 'json') return JSON.stringify({ intent, msg: message });
+  const code = INTENT_CODES[intent] || INTENT_CODES.instruct;
+  return `${code}:${message}`;
+}
+
+function parsePayload(payload) {
+  if (!payload) return { intent: 'instruct', msg: '' };
+  if (payload.startsWith('{')) {
+    try { return JSON.parse(payload); } catch (_) {}
+  }
+  const match = /^([a-z]):([\s\S]*)$/i.exec(payload);
+  if (!match) return { intent: 'instruct', msg: payload };
+  const reverse = Object.entries(INTENT_CODES).find(([, code]) => code === match[1].toLowerCase());
+  return { intent: reverse ? reverse[0] : 'instruct', msg: match[2] };
+}
+
 module.exports = {
   FILLER_PATTERNS, CONTRACTIONS, DEFAULT_ABBREVIATIONS,
-  estimateTokens, stripFillers, normalize, applyAbbreviations, inferIntent,
+  INTENT_CODES,
+  estimateTokens, stripFillers, normalize, applyAbbreviations, inferIntent, formatPayload, parsePayload,
 };
